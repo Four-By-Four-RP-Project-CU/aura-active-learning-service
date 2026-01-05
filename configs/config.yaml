@@ -1,0 +1,14 @@
+paths:
+  reviewed_input: /path/to/admin_reviewed_cases.json
+  processed_csv: ml/processed/admin_reviewed.csv
+  models_dir: models
+training:
+  seed: 42
+  min_new_samples: 0
+  default_version: 1.0.0
+predict:
+  threshold: 0.0
+callback:
+  url: "http://localhost:8081/api/v1/dashboard-review/training-callback"
+  auth: "Basic Y2xpbmljaWFuOmNsaW5pY2lhbjEyMw=="
+

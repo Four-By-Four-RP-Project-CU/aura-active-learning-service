@@ -1,0 +1,15 @@
+{
+  "features": [
+    "patientAge",
+    "uct.totalScore",
+    "aect.totalScore",
+    "overallConfidenceScore",
+    "confidencePredictedDrugStep",
+    "IgE",
+    "CRP",
+    "VitD",
+    "Itching Score",
+    "Angioedema Duration (hrs)",
+    "UCT Total"
+  ]
+}

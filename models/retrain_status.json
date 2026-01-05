@@ -1,0 +1,6 @@
+{
+  "status": "error",
+  "message": "training_failed",
+  "reason": "Need at least 2 unique combined_label classes to train",
+  "recorded_at": "2026-01-04T09:53:01.741251+00:00"
+}

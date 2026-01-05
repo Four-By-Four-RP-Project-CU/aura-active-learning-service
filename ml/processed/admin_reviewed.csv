@@ -1,0 +1,2 @@
+patient_age,gender_male,uct_total_score,aect_total_score,confidence_predicted_drug_step,risk_count,risk_max,risk_avg,finalDrug,finalStep,combined_label
+52.0,0.0,11.0,6.0,0.86,0.0,,,OMALIZUMAB,STEP_2,OMALIZUMAB|STEP_2
