@@ -1,0 +1,18 @@
+paths:
+  models_dir: models
+  processed_csv: ml/processed/admin_reviewed.csv
+  reviewed_cases_json: ml/processed/reviewed_cases.json
+  review_queue_json: ml/processed/review_queue.json
+
+training:
+  seed: 42
+  min_new_samples: 50
+  force: false
+
+sampling:
+  default_sample_size: 25
+  random_fraction: 0.2
+
+callback:
+  url: ""
+  auth: ""

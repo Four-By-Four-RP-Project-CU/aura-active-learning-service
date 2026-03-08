@@ -1,0 +1,5 @@
+{
+  "accuracy": 0.4,
+  "macro_f1": 0.14285714285714285,
+  "step_accuracy": 0.4
+}

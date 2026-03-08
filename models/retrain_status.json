@@ -1,6 +1,12 @@
 {
-  "status": "error",
-  "message": "training_failed",
-  "reason": "Need at least 2 unique combined_label classes to train",
-  "recorded_at": "2026-01-04T09:53:01.741251+00:00"
+  "status": "not_promoted",
+  "version": "1.0.9",
+  "message": "training_complete",
+  "metrics": {
+    "accuracy": 0.5,
+    "macro_f1": 0.3333333333333333,
+    "step_accuracy": 0.5
+  },
+  "reason": null,
+  "recorded_at": "2026-03-07T11:27:56.897959+00:00"
 }
