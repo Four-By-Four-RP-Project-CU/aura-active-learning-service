@@ -1,3 +1,11 @@
 patient_age,gender_male,uct_total_score,aect_total_score,confidence_predicted_drug_step,risk_count,risk_max,risk_avg,finalDrug,finalStep,combined_label
+52.0,0.0,11.0,6.0,0.86,0.0,,,Antihistamine + adjunct,Step_1,Antihistamine + adjunct|Step_1
+52.0,0.0,11.0,6.0,0.86,0.0,,,Antihistamine + adjunct,Step_1,Antihistamine + adjunct|Step_1
+45.0,0.0,2.0,11.0,0.93,0.0,,,Omalizumab,Step-Up,Omalizumab|Step-Up
+34.0,0.0,10.0,7.0,0.91,0.0,,,Second-generation antihistamine,Step-Up,Second-generation antihistamine|Step-Up
 19.0,1.0,18.0,0.0,0.96,0.0,,,OMALIZUMAB,STEP_2,OMALIZUMAB|STEP_2
 28.0,1.0,14.0,0.0,0.88,0.0,,,Antihistamine,Maintain,Antihistamine|Maintain
+19.0,1.0,18.0,0.0,0.96,0.0,,,Antihistamine,Maintain,Antihistamine|Maintain
+52.0,0.0,11.0,6.0,0.86,0.0,,,OMALIZUMAB,STEP_2,OMALIZUMAB|STEP_2
+28.0,1.0,14.0,0.0,0.88,0.0,,,OMALIZUMAB,STEP_3,OMALIZUMAB|STEP_3
+19.0,1.0,18.0,0.0,0.96,0.0,,,UPDOSED_ANTIHISTAMINE,STEP_2,UPDOSED_ANTIHISTAMINE|STEP_2

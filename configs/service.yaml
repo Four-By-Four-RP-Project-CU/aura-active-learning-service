@@ -14,5 +14,5 @@ sampling:
   random_fraction: 0.2
 
 callback:
-  url: ""
-  auth: ""
+  url: "http://localhost:8081/api/v1/dashboard-review/training-callback"
+  auth: "Basic Y2xpbmljaWFuOmNsaW5pY2lhbjEyMw=="

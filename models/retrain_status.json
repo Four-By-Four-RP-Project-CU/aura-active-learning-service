@@ -1,12 +1,12 @@
 {
   "status": "not_promoted",
-  "version": "1.0.9",
+  "version": "1.0.12",
   "message": "training_complete",
   "metrics": {
-    "accuracy": 0.5,
-    "macro_f1": 0.3333333333333333,
-    "step_accuracy": 0.5
+    "accuracy": 0.2,
+    "macro_f1": 0.047619047619047616,
+    "step_accuracy": 0.2
   },
   "reason": null,
-  "recorded_at": "2026-03-07T11:27:56.897959+00:00"
+  "recorded_at": "2026-03-09T08:48:14.456628+00:00"
 }
