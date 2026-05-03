@@ -29,11 +29,7 @@ def _load_label_encoder(model_dir: Path) -> list[str]:
     return payload["classes"]
 
 
-def predict_case(case: Dict[str, Any], models_dir: Path) -> Dict[str, Any]:
-    model_dir = resolve_current_dir(models_dir)
-    if model_dir is None:
-        raise FileNotFoundError("No trained model found in models/")
-
+def _predict_from_dir(case: Dict[str, Any], model_dir: Path) -> Dict[str, Any]:
     model = joblib.load(model_dir / "model.joblib")
     feature_columns = _load_feature_columns(model_dir)
     label_classes = _load_label_encoder(model_dir)
@@ -51,6 +47,20 @@ def predict_case(case: Dict[str, Any], models_dir: Path) -> Dict[str, Any]:
         "predictedStep": predicted_step,
         "confidence": float(probabilities[best_index]),
     }
+
+
+def predict_case(case: Dict[str, Any], models_dir: Path) -> Dict[str, Any]:
+    model_dir = resolve_current_dir(models_dir)
+    if model_dir is None:
+        raise FileNotFoundError("No trained model found in models/")
+    return _predict_from_dir(case, model_dir)
+
+
+def predict_case_from_version(case: Dict[str, Any], version: str, models_dir: Path) -> Dict[str, Any]:
+    version_dir = models_dir / f"v{version}"
+    if not (version_dir / "model.joblib").exists():
+        raise FileNotFoundError(f"Model version {version} not found in {models_dir}")
+    return _predict_from_dir(case, version_dir)
 
 
 def parse_args() -> argparse.Namespace:

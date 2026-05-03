@@ -55,6 +55,8 @@ class ServiceConfig:
     callback_auth: str | None
     default_sample_size: int
     random_fraction: float
+    hf_repo_id: str | None
+    hf_token: str | None
 
 
 def _read_yaml(path: Path) -> Dict[str, Any]:
@@ -69,6 +71,7 @@ def load_service_config(path: Path = Path("configs/service.yaml")) -> ServiceCon
     training = payload.get("training", {}) if isinstance(payload, dict) else {}
     callback = payload.get("callback", {}) if isinstance(payload, dict) else {}
     sampling = payload.get("sampling", {}) if isinstance(payload, dict) else {}
+    hf = payload.get("hf", {}) if isinstance(payload, dict) else {}
 
     models_dir = Path(os.getenv("MODELS_DIR", paths.get("models_dir", "models")))
     processed_csv = Path(os.getenv("PROCESSED_CSV", paths.get("processed_csv", "ml/processed/admin_reviewed.csv")))
@@ -90,6 +93,9 @@ def load_service_config(path: Path = Path("configs/service.yaml")) -> ServiceCon
     random_fraction = _env_float("SAMPLE_RANDOM_FRACTION", float(sampling.get("random_fraction", 0.2)))
     random_fraction = max(0.0, min(1.0, random_fraction))
 
+    hf_repo_id = os.getenv("HF_REPO_ID") or hf.get("repo_id") or None
+    hf_token = os.getenv("HF_TOKEN") or hf.get("token") or None
+
     return ServiceConfig(
         models_dir=models_dir,
         processed_csv=processed_csv,
@@ -102,4 +108,6 @@ def load_service_config(path: Path = Path("configs/service.yaml")) -> ServiceCon
         callback_auth=callback_auth,
         default_sample_size=default_sample_size,
         random_fraction=random_fraction,
+        hf_repo_id=hf_repo_id if hf_repo_id else None,
+        hf_token=hf_token if hf_token else None,
     )

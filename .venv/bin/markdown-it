@@ -1,0 +1,6 @@
+#!/Users/thewandamnidu/Desktop/SLIIT/Y4S1/Research/Project/pythonBackend/aura-active-learning-service/aura-active-learning-service/.venv/bin/python3
+import sys
+from markdown_it.cli.parse import main
+if __name__ == '__main__':
+    sys.argv[0] = sys.argv[0].removesuffix('.exe')
+    sys.exit(main())

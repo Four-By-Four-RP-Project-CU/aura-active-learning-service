@@ -5,7 +5,8 @@ from __future__ import annotations
 import argparse
 import json
 from pathlib import Path
-from typing import Any, Dict
+import shutil
+from typing import Any, Dict, Optional
 
 from packaging.version import Version
 
@@ -55,6 +56,8 @@ def run_retrain(
     min_new: int = 50,
     seed: int = 42,
     force: bool = False,
+    hf_repo_id: Optional[str] = None,
+    hf_token: Optional[str] = None,
 ) -> Dict[str, Any]:
     current_dir = resolve_current_dir(models_dir)
 
@@ -63,7 +66,18 @@ def run_retrain(
         output_dir = models_dir / f"v{version}"
         metrics = train_model(data_path, output_dir, seed=seed)
         update_current_pointer(models_dir, version)
-        return {"status": "trained_initial", "version": str(version), "metrics": metrics}
+        if hf_repo_id:
+            _upload_to_hub(str(version), output_dir, hf_repo_id, hf_token, set_as_current=True)
+        return {
+            "status": "trained_initial",
+            "version": str(version),
+            "metrics": metrics,
+            "previous_version": None,
+            "previous_metrics": None,
+        }
+
+    previous_version = current_dir.name[1:]
+    previous_metrics = _read_json(current_dir / "metrics.json")
 
     if not force and not _should_retrain(data_path, current_dir, min_new):
         return {"status": "skipped", "reason": "not_enough_new_samples"}
@@ -75,11 +89,47 @@ def run_retrain(
     new_metrics = train_model(data_path, output_dir, seed=seed)
     current_metrics = _read_json(current_dir / "metrics.json")
 
-    if _better_model(new_metrics, current_metrics):
+    promoted = _better_model(new_metrics, current_metrics)
+    if promoted:
         update_current_pointer(models_dir, version)
-        return {"status": "promoted", "version": str(version), "metrics": new_metrics}
 
-    return {"status": "not_promoted", "version": str(version), "metrics": new_metrics}
+    if hf_repo_id:
+        uploaded = _upload_to_hub(str(version), output_dir, hf_repo_id, hf_token, set_as_current=promoted)
+        if uploaded and not promoted:
+            shutil.rmtree(output_dir, ignore_errors=True)
+
+    if promoted:
+        return {
+            "status": "promoted",
+            "version": str(version),
+            "metrics": new_metrics,
+            "previous_version": previous_version,
+            "previous_metrics": previous_metrics,
+        }
+
+    return {
+        "status": "not_promoted",
+        "version": str(version),
+        "metrics": new_metrics,
+        "previous_version": previous_version,
+        "previous_metrics": previous_metrics,
+    }
+
+
+def _upload_to_hub(
+    version: str,
+    version_dir: Path,
+    hf_repo_id: str,
+    hf_token: Optional[str],
+    set_as_current: bool,
+) -> bool:
+    try:
+        from .hf_store import upload_model_version
+        upload_model_version(version, version_dir, hf_repo_id, hf_token, set_as_current=set_as_current)
+        return True
+    except Exception as exc:
+        print(f"HF Hub upload failed (model saved locally): {exc}")
+        return False
 
 
 def main() -> None:

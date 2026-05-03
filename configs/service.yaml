@@ -14,5 +14,9 @@ sampling:
   random_fraction: 0.2
 
 callback:
-  url: "http://localhost:8081/api/v1/dashboard-review/training-callback"
-  auth: "Basic Y2xpbmljaWFuOmNsaW5pY2lhbjEyMw=="
+  url: ""
+  auth: ""
+
+hf:
+  repo_id: "Thewan1227/aura-drug-model"
+  token: ""     # set HF_TOKEN env var in Azure — never hardcode here

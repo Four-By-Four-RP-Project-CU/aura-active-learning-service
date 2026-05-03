@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from contextlib import asynccontextmanager
 from datetime import datetime, timezone
 import json
 from pathlib import Path
@@ -10,15 +11,30 @@ from typing import Any, Dict, List, Optional, Union
 from urllib import request as urllib_request
 
 from fastapi import BackgroundTasks, FastAPI
+from packaging.version import Version
 
 from .app_config import ServiceConfig, load_service_config
 from .export_reviewed_dataset import export_dataset_from_cases
-from .predict import predict_case
+from .predict import predict_case, predict_case_from_version
 from .retrain_job import run_retrain
 from .review_store import create_review_tasks, load_review_queue, load_reviewed_cases, submit_reviews
-from .versioning import list_versions, next_patch_version, resolve_current_dir
+from .versioning import list_versions, next_patch_version, resolve_current_dir, update_current_pointer  # noqa: F401
 
-app = FastAPI(title="Admin Review Training Service")
+@asynccontextmanager
+async def _lifespan(app: FastAPI):
+    cfg = load_service_config()
+    if cfg.hf_repo_id:
+        try:
+            from .hf_store import sync_current_model
+            version = sync_current_model(cfg.models_dir, cfg.hf_repo_id, cfg.hf_token)
+            if version:
+                print(f"HF Hub: synced model v{version}")
+        except Exception as exc:
+            print(f"HF Hub sync warning (continuing with local model): {exc}")
+    yield
+
+
+app = FastAPI(title="Admin Review Training Service", lifespan=_lifespan)
 
 
 def _post_callback(callback_url: str, payload: Dict[str, Any], auth_header: Optional[str]) -> None:
@@ -126,12 +142,16 @@ def _run_retrain_and_callback(
             min_new=min_new,
             seed=cfg.seed,
             force=force,
+            hf_repo_id=cfg.hf_repo_id,
+            hf_token=cfg.hf_token,
         )
         result_payload = {
             "status": result.get("status", "unknown"),
             "version": result.get("version"),
+            "previous_version": result.get("previous_version"),
             "message": "training_complete",
             "metrics": result.get("metrics"),
+            "previous_metrics": result.get("previous_metrics"),
             "reason": result.get("reason"),
         }
     except ValueError as exc:
@@ -180,6 +200,50 @@ def model_status() -> Dict[str, Any]:
         "queue_size": len(queue),
         "reviewed_case_count": len(reviewed),
         "retrain_status": retrain_status,
+    }
+
+
+@app.post("/model/promote")
+def promote_model(payload: Dict[str, Any]) -> Dict[str, Any]:
+    cfg = load_service_config()
+    version_str = payload.get("version")
+    if not version_str:
+        return {"status": "error", "message": "version is required"}
+
+    if version_str == "latest":
+        versions = list_versions(cfg.models_dir)
+        if not versions:
+            return {"status": "error", "message": "No model versions available"}
+        version = versions[-1]
+    else:
+        try:
+            version = Version(version_str.lstrip("v"))
+        except Exception:
+            return {"status": "error", "message": f"Invalid version format: {version_str}"}
+
+    version_dir = cfg.models_dir / f"v{version}"
+    if not version_dir.exists():
+        return {"status": "error", "message": f"Version {version} not found"}
+
+    if not (version_dir / "model.joblib").exists():
+        return {"status": "error", "message": f"model.joblib not found for version {version}"}
+
+    current_dir = resolve_current_dir(cfg.models_dir)
+    previous_version = current_dir.name[1:] if current_dir else None
+
+    update_current_pointer(cfg.models_dir, version)
+
+    if cfg.hf_repo_id:
+        try:
+            from .hf_store import upload_model_version
+            upload_model_version(str(version), version_dir, cfg.hf_repo_id, cfg.hf_token, set_as_current=True)
+        except Exception as exc:
+            print(f"HF Hub upload failed (model promoted locally): {exc}")
+
+    return {
+        "status": "promoted",
+        "version": str(version),
+        "previous_version": previous_version,
     }
 
 
@@ -271,4 +335,91 @@ def retrain(
         "status": "STARTED",
         "version": _planned_version(cfg.models_dir),
         "message": "training_started",
+    }
+
+
+@app.get("/retrain/status")
+def retrain_status() -> Dict[str, Any]:
+    """Return the result of the most recent retrain job, including promotion outcome."""
+    cfg = load_service_config()
+    status_path = cfg.models_dir / "retrain_status.json"
+    if not status_path.exists():
+        return {"status": "no_retrain_recorded"}
+    return json.loads(status_path.read_text(encoding="utf-8"))
+
+
+@app.post("/model/compare")
+def compare_models(payload: Dict[str, Any]) -> Dict[str, Any]:
+    """Run cases through the current model and a chosen version side by side.
+
+    Body:
+      cases           – list of case objects (or single case)
+      compare_version – version string to compare against, e.g. "1.0.0"
+                        defaults to the version before the latest if omitted
+    """
+    cfg = load_service_config()
+    cases = _extract_cases(payload.get("cases", payload))
+    if not cases:
+        return {"status": "error", "message": "No cases provided"}
+
+    current_dir = resolve_current_dir(cfg.models_dir)
+    if current_dir is None:
+        return {"status": "error", "message": "No current model available"}
+
+    current_version = current_dir.name[1:]
+
+    # Default compare_version to the version just before current
+    compare_version: Optional[str] = payload.get("compare_version")
+    if not compare_version:
+        all_versions = list_versions(cfg.models_dir)
+        if len(all_versions) >= 2:
+            compare_version = str(all_versions[-2])
+
+    predictions = []
+    for case in cases:
+        current_pred = predict_case(case, cfg.models_dir)
+        row: Dict[str, Any] = {
+            "case_id": case.get("id") or case.get("patientId") or case.get("caseId"),
+            "current": {"version": current_version, **current_pred},
+        }
+        if compare_version:
+            try:
+                compare_pred = predict_case_from_version(case, compare_version, cfg.models_dir)
+                row["compare"] = {"version": compare_version, **compare_pred}
+                row["agreement"] = (
+                    current_pred["predictedDrug"] == compare_pred["predictedDrug"]
+                    and current_pred["predictedStep"] == compare_pred["predictedStep"]
+                )
+            except FileNotFoundError:
+                row["compare"] = {"version": compare_version, "error": "version not found locally"}
+        predictions.append(row)
+
+    # Metrics diff
+    metrics_diff: Optional[Dict[str, Any]] = None
+    if compare_version:
+        compare_dir = cfg.models_dir / f"v{compare_version}"
+        cur_m_path = current_dir / "metrics.json"
+        cmp_m_path = compare_dir / "metrics.json"
+        if cur_m_path.exists() and cmp_m_path.exists():
+            cur_m = json.loads(cur_m_path.read_text(encoding="utf-8"))
+            cmp_m = json.loads(cmp_m_path.read_text(encoding="utf-8"))
+            metrics_diff = {
+                "current": {"version": current_version, **cur_m},
+                "compare": {"version": compare_version, **cmp_m},
+                "delta": {k: round(cur_m.get(k, 0) - cmp_m.get(k, 0), 4) for k in cur_m},
+            }
+
+    agreement_rate: Optional[float] = None
+    if compare_version:
+        agreed = sum(1 for p in predictions if p.get("agreement") is True)
+        agreement_rate = round(agreed / len(predictions), 4) if predictions else None
+
+    return {
+        "status": "ok",
+        "current_version": current_version,
+        "compare_version": compare_version,
+        "case_count": len(predictions),
+        "agreement_rate": agreement_rate,
+        "metrics_diff": metrics_diff,
+        "predictions": predictions,
     }
